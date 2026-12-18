@@ -1,52 +1,4 @@
-# Benchmarking and Temporal disaggregation {.unnumbered #m-bench}
-
-## Benchmarking Underlying Theory
-
-Benchmarking[^m-temp-disagg-bench-1] is a procedure widely used when for the same target variable the two or more sources of data with different frequency are available. Generally, the two sources of data rarely agree, as an aggregate of higher-frequency measurements is not necessarily equal to the less-aggregated measurement. Moreover, the sources of data may have different reliability. Usually it is thought that less frequent data are more trustworthy as they are based on larger samples and compiled more precisely. The more reliable measurement is considered as a benchmark.
-
-[^m-temp-disagg-bench-1]: Description of the idea of benchmarking is based on DAGUM, B.E., and CHOLETTE, P.A. (1994) and QUENNEVILLE, B. et all (2003). Detailed information can be found in: DAGUM, B.E., and CHOLETTE, P.A. (2006)
-
-### Benchmarking in Seasonal adjustment
-
-In seasonal adjustment methods benchmarking is the procedure that ensures the consistency over the year between adjusted and non-seasonally adjusted data. It should be noted that the [ESS Guidelines on Seasonal Adjustment (2024)](https://ec.europa.eu/eurostat/product?code=KS-GQ-24-012), do not recommend benchmarking as it introduces a bias in the seasonally adjusted data. The U.S. Census Bureau also points out that "*forcing the seasonal adjustment totals to be the same as the original series annual totals can degrade the quality of the seasonal adjustment, especially when the seasonal pattern is undergoing change. It is not natural if trading day adjustment is performed because the aggregate trading day effect over a year is variable and moderately different from zero*"\[\^2\]. Nevertheless, some users may need that the annual totals of the seasonally adjusted series match the annual totals of the original, non-seasonally adjusted series\[\^3\].
-
-According to the [ESS Guidelines on Seasonal Adjustment (2015)](https://ec.europa.eu/eurostat/documents/3859598/6830795/KS-GQ-15-001-EN-N.pdf/d8f1e5f5-251b-4a69-93e3-079031b74bd3), the only benefit of this approach is that there is consistency over the year between adjusted and the non-seasonally adjusted data; this can be of particular interest when low-frequency (e.g. annual) benchmarking figures officially exist (e.g. National Accounts, Balance of Payments, External Trade, etc.) and where users' needs for time consistency are stronger..
-
-
-The benchmarking procedure in JDemetra+ is available for a single seasonally adjusted series and for an indirect seasonal adjustment of an aggregated series. In the first case, univariate benchmarking ensures consistency between the raw and seasonally adjusted series. In the second case, the multivariate benchmarking aims for consistency between the seasonally adjusted aggregate and its seasonally adjusted components.
-
-Given a set of initial time series $$\left\{ z_{i,t} \right\}_{i \in I}$$, the aim of the benchmarking procedure is to find the corresponding 
-
-$$
-\left\{ x_{i,t} \right\}_{i \in I}
-$$
-
-that respect temporal aggregation constraints, represented by $X_{i,T} = \sum_{t \in T}^{}x_{i,t}$ and contemporaneous constraints given by 
-
-$$
-q_{k,t} = \sum_{j \in J_{k}}^{}{w_{\text{kj}}x_{j,t}}
-$$
-
-or, in matrix form:
-
-$$
-q_{k,t} = w_{k}x_{t}
-$$
-.
-
-The underlying benchmarking method implemented in JDemetra+ is an extension of Cholette's[^m-temp-disagg-bench-5] method, which generalises, amongst others, the additive and the multiplicative Denton procedure as well as simple proportional benchmarking.
-
-[^m-temp-disagg-bench-5]: CHOLETTE, P.A. (1979).
-
-The JDemetra+ solution uses the following routines that are described in DURBIN, J., and KOOPMAN, S.J. (2001):
-
--   The multivariate model is handled through its univariate transformation,
-
--   The smoothed states are computed by means of the disturbance smoother.
-
-The performance of the resulting algorithm is highly dependent on the number of variables involved in the model ($\propto \ n^{3}$). The other components of the problem (number of constraints, frequency of the series, and length of the series) are much less important ($\propto \ n$).
-
-From a theoretical point of view, it should be noted that this approach may handle any set of linear restrictions (equalities), endogenous (between variables) or exogenous (related to external values), provided that they don't contain incompatible equations. The restrictions can also be relaxed for any period by considering their "observation" as missing. However, in practice, it appears that several kinds of contemporaneous constraints yield unstable results. This is more especially true for constraints that contain differences (which is the case for non-binding constraints). The use of a special square root initializer improves in a significant way the stability of the algorithm.
+# Temporal disaggregation and Benchmarking  {.unnumbered #m-bench}
 
 ## Temporal disaggregation
 
@@ -54,115 +6,367 @@ Temporal disaggregation is a process by means of which a high frequency time ser
 
 By low and high frequency we may refer, for example, to a time series observed yearly or quarterly (in low frequency) that we try to estimate for each month (in high frequency), or to a time series observed yearly that we try to estimate for each quarter.
 
-There are several types of temporal disaggregation methods. We will classify them according to two criteria, their deterministic or stochastic nature and whether they use any related time series or not.
+### Regression models
 
-In temporal disaggregation, we use $s$ as low frequency time index variable and $t$ as high frequency time index variable. So, $y_s$ is the observed low frequency time series of interest, $y_t$ is the desired, but not observed, high frequency time series of interest, while $z_s$ and $z_t$ are the corresponding auxiliary time series, where, usually, $z_t$ is observed and $z_s$ is computed from $z_t$. The objective is to compute the estimates $\hat y_t$.
+Eurostat (2018) recommends the use of regression-based models for the purpose of 
+temporal disaggregation. Among them, we retrieve the Chow-Lin method and its 
+variants Fernandez and Litterman.
 
-In benchmarking the notation is similar, but now $y_t$ is observed. The purpose is to calibrate it using $z_s$ or $z_t$ (whichever is available). The calibrated values are the $\hat y_t$.
+Let $Y_T$, $T = 1,...,m$, and $x_t$, $t = 1,...,n$, be, respectively the observed low 
+frequency benchmark and the high-frequency indicator of an unknown high frequency
+variable $y_t$. While $x_t$ is observed in high frequency, $y_t$ is only observed in low frequency, 
+and therefore the number of effective observations to estimate the parameters are 
+the number of observations in the low-frequency benchmark $Y_T$.
+Chow-Lin, Fernandez and Litterman can be all expressed with the same 
+equation, but with different models for the error term:
 
-### Deterministic Methods
+$$
+y_t = x_t\beta+u_t
+$$
+where
 
-We now briefly describe some of the deterministic methods used for temporal disaggregation and benchmarking.
+$u_t = \rho u_{t-1} + \epsilon_t$, with $|\rho| < 1$ (Chow-Lin),
 
-#### Pro-rata
+$u_t = u_{t-1} + \epsilon_t$ (Fernandez),
 
-For temporal disaggregation, if we have $y_s$ and $z_t$, we first compute $z_s$ and then $\hat y_t=y_s\tfrac{z_t}{z_s}$ (we pro-rate $y$ proportionally to $z$).
+$u_t = u_{t-1} + \rho(\Delta u_{t-1}) + \epsilon_t$, with $|\rho| < 1$ (Litterman)
 
-For benchmarking, if we have $y_t$ and $z_s$, we first compute $y_s$ and then $\hat y_t=z_ s\tfrac{y_t}{y_s}$ (we pro-rate $z_s$ with the ratios $y_t/y_s$). 
+According to Santos Silva and Cardoso (2001) Chow-Lin assumed that the errors follow and AR (1) process, where $\epsilon_t$ is a  white noise and $|\rho| < 1$. Some authors found that this parametrization still leads to estimated series that tends to have artificial blips between the last period of the year and the first period of the next year. To avoid this problem, Fernandez assumed that the errors follow random walk. The main attraction of this proposal is its symplicity. 
 
-The advantage of this method is that it is simple to use, but there are some other methods which have more desirable properties.
-
-#### Denton
-
-The Denton method[^m-temp-disagg-bench-6] was designed to preserve the movement of the indicator in the benchmarked or disaggregated series.
-
-[^m-temp-disagg-bench-6]: Denton(1971). Adjustment of Monthly or Quarterly Series to Annual Totals: An Approach Based on Quadratic Minimization. Journal of the American Statistical Association, 66(333):99-102, 1971. 
-
-For benchmarking assume that we observe $Y=(y_1,\cdots,y_T)^T$ and that we have a set of $r<T$ linear constraints on the benchmarked values 
- $\hat Y=(\hat y_1,\cdots,\hat y_T)^T$ of the form
-\begin{equation*}
-C\hat Y = d,\quad \text{ that is }
-\begin{pmatrix}C_{11}&\cdots& C_{1T}\\\cdots&\cdots&\cdots\\C_{r1}&\cdots& C_{rT} \end{pmatrix}
-\begin{pmatrix}\hat y_1\\\cdots\\\hat y_T \end{pmatrix} = 
-\begin{pmatrix}d_1\\\cdots\\d_r, \end{pmatrix}
-\end{equation*} 
-
-For example, the $y_i$ values could be monthly values, the $c_{i,j}$ could be all zeros and ones (twelve consecutive ones in each row) and the $d_j$ could be accurate annual totals obtained from an external source of information. So, the restrictions would mean that we know more exact annual totals than the annual totals obtained by summing the $y_i$, and we require that the annual sums of the benchmarked $\hat y_i$ match those $d_j$. 
-
-There are several variations of the Denton method. The additive first differences Denton method tries, after taking regular differences once, to preserve the movement of the $y_t$ in the benchmarked values $\hat y_t$. Exactly it minimizes
-\begin{equation}\label{Das1}
-\min_{\hat y_t} \sum_{j=2}^T [(\hat y_t - y_t)- (\hat y_{t-1} - y_{t-1})]^2, \text{ subject to } C\hat Y = d,
-\end{equation}
-where $(\hat y_t - y_t)- (\hat y_{t-1} - y_{t-1})=\hat z_t -z_t$ and $z_t=y_t-y_{t-1}$ are the first regular differences of the $y_t$.
-
-The proportional first differences Denton method is similar, but it assumes that the short term fluctuations, such as seasonal and irregular, have a multiplicative effect, instead of additive. It minimizes:
-\begin{equation}\label{Deps1}
- \min_{\hat y_t} \sum_{j=2}^T \left[\frac{\hat y_t}{y_t}- \frac{\hat y_{t-1}}{y_{t-1}}\right]^2 , \text{ subject to } C\hat Y = d,
-\end{equation}
-
-The additive and proportional second differences Denton methods are also frequently used and are similar to the first differences ones, but taking two regular differences instead of one.
-
-There exist also some multivariate Denton methods. In them, several time series are benchmarked or disaggregated, each one with its own restrictions but, additionally, there are also some new restrictions that involve simultaneously two or more of the time series at some fixed time points. The optimization has a single objective function in which all the time series are included, and a different weight can be assigned to each series.
-
-### Stochastic methods
-
-These methods assume some kind of statistical model involving the time series and the indicator.
-
-Most methods in this category can be considered as particular cases of the method proposed by Stram and Wei[^m-temp-disagg-bench-7] [^m-temp-disagg-bench-8] [^m-temp-disagg-bench-9]. There is a basic assumption made when we use any method in this category to temporally disaggregate a time series. That assumption is that there are no hidden periodicities, and it means that if the (often unknown) high frequency model is $ARMA(p,q)$, namely $\phi(B)y_t=\theta(B)\varepsilon_t$, and if $r_1,\cdots,r_p$ are the inverses of the roots of the $\phi(B)$ polynomial, then, if for any $i,j$,  $r_i^m=r_j^m$ this implies that $r_i=r_j$, where $m$ is the disaggregation period (for example, $m$ is $4$ for yearly to quarterly, $12$ for yearly to monthly and $3$ for quarterly to monthly). Without this assumption important problems may arise, that are related to what in system theory is called lack of observability, see Gómez and Aparicio-Pérez (2009)[^m-temp-disagg-bench-10] for an in-depth discussion of this subject and how to proceed when there are hidden periodicities. All the disaggregation methods used in JDemetra+ use models that assume that there are no hidden periodicities.    
-
-[^m-temp-disagg-bench-7]: Stram and Wei (1986). Temporal Aggregation in the ARIMA Process. Journal of Time Series Analysis, 7(4):279-292, 1986. 
-[^m-temp-disagg-bench-8]: Stram and Wei (1986). A Methodological Note on the Disaggregation of Time Series Totals. Journal of Time Series Analysis, 7(4):293-302, 1986. 
-[^m-temp-disagg-bench-9]: Wei and Stram (1990). Disaggregation of Time Series Models. Journal of the Royal Statistical Society, Ser. B, 52(3):453-467, 1990.
-[^m-temp-disagg-bench-10]: Gómez and Aparicio-Pérez (2009). A new State-space Methodology to Disaggregate Multivariate Time Series. Journal of Time Series Analysis, 30(1):97-124, 2009.   
+As it can be seen, these methods assume a linear regression model between $y_t$ and $x_t$, with residuals that are $ARIMA(1,0,0)$ (Chow-Lin), $ARIMA(1,1,0)$ (Litterman) or $ARIMA(0,1,0)$ (Fernandez), so Fernandez is a special case of Litterman with $\rho=0$ and is also a limit case of Chow-Lin when $\rho\to 1$.
 
 
-### Chow-Lin, Litterman and Fernandez
-These methods can be all expressed with the same equation, but with different models for the error term:
+The temporal constraint is:
 
-$$ y_t = z_t \beta  +\alpha_t,$$  
-$$\alpha_t=\phi \alpha_{t-1}+ \varepsilon_t, \text{ with }\vert\phi\vert<1 \text{ (Chow-Lin)},$$
-$$ \alpha_t-\alpha_{t-1}=\phi (\alpha_{t-1}-\alpha_{t-2})+ \varepsilon_t,  \text{ with }\vert\phi\vert<1\text{ (Litterman)},$$
-$$\alpha_t -\alpha_{t-1}= \varepsilon_t. \text{ (Fernandez)}.$$
-It is assumed that $z_t$ is observed in high frequency while $y_t$ is observed only in low frequency.
+$$
+Y = Cy,
+$$
 
-As it can be seen, these methods assume a linear regresion model between $y_t$ and $z_t$, with residuals that are $ARIMA(1,0,0)$ (Chow-Lin), $ARIMA(1,1,0)$ (Litterman) or $ARIMA(0,1,0)$ (Fernández), so Fernandez is a special case of Litterman with $\phi=0$ and is also a limit case of Chow-Lin when $\phi\to 1$.
+where $C = I_m \otimes c$, $c$ is a row vector of size $s$ which is the frequency 
+ratio between the disaggregated or interpolated series and the low frequency 
+benchmark. 
 
-When using modern software like JDemetra+, these models are estimated using state-space techniques, though some older programs use regression techniques after writing the model in matrix notation, obtaining then the low frequency model, estimating it and projecting the solution into high frequency using the conditional expectation to get the $\hat y_t$. This latter process is also sometimes used to explain the method when no knowledge of state-space techniques is assumed. 
+The distinction between temporal disaggregation and interpolation lies 
+in the definition of this vector c:
+
+- Temporal disaggregation: $c = [1,1,...,1]$ for aggregation (e.g., flow variables) 
+and $c = [1/s,1/s,...,1/s]$ for average conversion (e.g., indexes).
+
+- Interpolation: $c = [0,0,...,1]$ when the low-frequency observations corresponds 
+to the last value of the interpolated series,  $c = [1,0,...,0]$ when it corresponds 
+to the first value, and similarly for other positions (e.g., stock variables).
+
+
+#### Model-Based Denton
+
+Denton method variants are generally expressed in mathematical terms as a constrained minimization problem. For example, the widely used Denton proportional first difference (PFD) method is usually expressed as follows:
+
+$$
+min_{y_t}\sum^n_{t=2}\left[\frac{y_t}{x_t}-\frac{y_{t-1}}{x_{t-1}}\right]^2
+$$
+
+subject to the temporal constraint (flow variables, additive conversion)
+$$
+\sum_{t \in T} y_t = Y_T
+$$
+
+where $y_t$ is the value of the estimate of the high frequency series at period t, $x_t$ is the value of the high frequency indicator at period t and $Y_T$ is the value of the low frequency series (i.e. the benchmark series) at period T.
+
+But, equivalently, the Denton PFD method can also be expressed as a statistical model considering the following state space representation:
+
+$$
+\begin{align}
+y_t &= \beta_t x_t \\
+\beta_{t+1} &= \beta_t + \varepsilon_t \qquad \varepsilon_t \sim \mathrm{NID}(0, \sigma^2_{\varepsilon})
+\end{align}
+$$
+
+where the temporal constraint is handled by considering the cumulated series $y^c_t$ rather than the original series $y_t$. As a result, the last high-frequency observation within each low-frequency period (e.g. the last quarter of the year) is observed and matches the benchmark value. The remaining high-frequency observations are treated as missing and estimated by maximum likelihood. 
+
+This alternative representation of the Denton PFD method provides greater flexibility. Outliers, in particular level shifts in the benchmark-to-indicator (BI) ratio, can be explicitly accommodated, thereby preventing the emergence of undesirable wave effects. This is achieved by temporarily increasing the innovation variance $\sigma^2_{\varepsilon}$. In addition, high-frequency BI ratios can be fixed over selected periods, allowing the disaggregated series to be frozen over specific intervals or prior to a given date. By preserving the movements of the indicator series while providing such extensions, the model-based Denton PFD method constitutes a compelling alternative for temporal disaggregation, interpolation, and benchmarking. A presentation of the approach, including comparisons with regression-based methods, is available [here](https://www.youtube.com/watch?v=PC0tj2jMcuU).
+
 
 ### Autoregressive distributed lags models (ADL).
 
-These models are particular cases of $ARMAX$ models, that is, autoregressive, moving average with exogenous input models. An $ARMAX(p,q,r)$ model is of the form 
+<span style="color: green;">These models are particular cases of $ARMAX$ models, that is, autoregressive, moving average with exogenous input models. An $ARMAX(p,q,r)$ model is of the form 
 $$\phi(B)y_t = \omega(B)z_t+ \theta(B)\epsilon_t,$$
-where the $\phi(B)$, $\theta(B)$ and $\omega(B)$ polynomials have respective degrees $p$, $q$ and $r$, $\epsilon_t$ is a white noise process with variance $\sigma^2_\epsilon$ and $z_t$ is an exogenous input series.
+where the $\phi(B)$, $\theta(B)$ and $\omega(B)$ polynomials have respective degrees $p$, $q$ and $r$, $\epsilon_t$ is a white noise process with variance $\sigma^2_\epsilon$ and $z_t$ is an exogenous input series.</span>
 
-As a particular case, an autoregressive distributed lags $ADL(p,r)$ model is defined as a $ARMAX(p,1,r)$ model, that is 
+<span style="color: green;">As a particular case, an autoregressive distributed lags $ADL(p,r)$ model is defined as a $ARMAX(p,1,r)$ model, that is 
 $$\phi(B)y_t = \omega(B)z_t+ \epsilon_t,$$
-When, additionally, $p=1$ is imposed, the resulting $ADL(1,r)$ model is called a distributed lags model.
+When, additionally, $p=1$ is imposed, the resulting $ADL(1,r)$ model is called a distributed lags model.</span>
 
-The idea behind using these models for temporal disaggregation is that the inclusion of lagged dependent variables $y_{t-1}, y_{t-2}, \cdots$ may significantly reduce the autocorrelation of the residuals in models such as Chow-Lin and others. 
+<span style="color: green;">The idea behind using these models for temporal disaggregation is that the inclusion of lagged dependent variables $y_{t-1}, y_{t-2}, \cdots$ may significantly reduce the autocorrelation of the residuals in models such as Chow-Lin and others.</span>
+
 
 ### Santos Silva and Cardoso.
 
-In Santos, Silva and Cardoso (2001)[^m-temp-disagg-bench-11] the $ADL(1,0)$ model
+<span style="color: green;">In Santos, Silva and Cardoso (2001)[^m-temp-disagg-bench-] the $ADL(1,0)$ model </span>
 
+<span style="color: green;">
 $$y_t=\phi y_{t-1}+ z_t\beta + \epsilon_t$$
-is proposed.
+is proposed.</span>
 
-Some variants of this model are also possible, for example
+<span style="color: green;">Some variants of this model are also possible, for example </span>
 
+<span style="color: green;">
 $$y_t=\alpha+ \phi y_{t-1}+ z_t\beta + \epsilon_t$$
-where a constant term is included. It is also possible to work in logarithms, for example with the model $\log y_t=\alpha+  \phi \log y_{t-1}+ \log z_t\beta + \epsilon_t$.   
+</span>
+<span style="color: green;">where a constant term is included. It is also possible to work in logarithms, for example with the model $\log y_t=\alpha+  \phi \log y_{t-1}+ \log z_t\beta + \epsilon_t$.  </span> 
 
 ### Proietti
 
-In Proietti (2006)[^m-temp-disagg-bench-12] the $ADL(1,1)$ model with linear deterministic trend
+<span style="color: green;">In Proietti (2006)[^m-temp-disagg-bench-] the $ADL(1,1)$ model with linear deterministic trend
 $$y_t=\phi y_{t-1} +m + g t+z_t\beta+z_{t-1}\gamma +\epsilon_t$$
-is considered. 
+is considered. </span>
 
-[^m-temp-disagg-bench-12]: Proietti (2006). Temporal Disaggregation by State Space Methods: Dynamic Regression Methods Revisited. Econometric Journal, 9:357-372, 2006.  
+[^m-temp-disagg-bench]: Proietti (2006). Temporal Disaggregation by State Space Methods: Dynamic Regression Methods Revisited. Econometric Journal, 9:357-372, 2006.  
 
-As a particular case, if $m=g=0$ and $\gamma=-\beta\phi$, we get $(1-\phi B)y_t=\beta(1-\phi B)z_t+\varepsilon_t$, that is Chow-Lin (multiplying by $(1-\phi B)$  in Chow-Lin we get exactly this model).
+<span style="color: green;">As a particular case, if $m=g=0$ and $\gamma=-\beta\phi$, we get $(1-\phi B)y_t=\beta(1-\phi B)z_t+\varepsilon_t$, that is Chow-Lin (multiplying by $(1-\phi B)$  in Chow-Lin we get exactly this model).</span>
 
-[^m-temp-disagg-bench-11]: Santos, Silva and Cardoso (2001). The Chow-Lin Method Using Dynamic Models. Economic Modelling, 18:269-280, 2001. 
+[^m-temp-disagg-]: Santos, Silva and Cardoso (2001). The Chow-Lin Method Using Dynamic Models. Economic Modelling, 18:269-280, 2001. 
 
+### Reverse regression
+
+## Benchmarking 
+
+Benchmarking is a procedure widely used when for the same target variable the two or more sources of data with different frequency are available. Generally, the two sources of data rarely agree, as an aggregate of higher-frequency measurements is not necessarily equal to the less-aggregated measurement. Moreover, the sources of data may have different reliability. Usually it is thought that less frequent data are more trustworthy as they are based on larger samples and compiled more precisely. The more reliable measurement is considered as a benchmark. The benchmarking methods discussed in this section are Denton, Cholette, Cubic Splines, and GRP.
+
+### Denton
+
+The Denton[^m-temp-disagg-bench-5] adjustment method and its variants are based on the principle of movement preservation between the benchmarked series and the indicator series. There exist several variants corresponding to different definitions of movement preservation: additive first difference (AFD), proportional first difference (PFD), additive second difference (ASD), proportional second difference (PSD). This methods are described by Chamberlin, G.[^m-temp-disagg-bench-6]:
+
+Let $Y_T$, $T=1,...,m$, and $x_t$, $t=1,...,n$, be, respectively the temporal benchmarks and the high-frequency preliminary values of an unknown target variable $y_t$. 
+
+[^m-temp-disagg-bench-5]: Denton, F. T. (1971). Adjustment of monthly or quarterly series to annual totals: An approach based on quadratic minimization. Journal of the American Statistical Association, 66(333), 99–102.
+[^m-temp-disagg-bench-6]: Chamberlin, G. (2010). Methods explained: Temporal disaggregation. Economic & Labour Market Review, 4(11), 106–121.
+
+#### Additive first difference variant 
+
+$$
+min_{y_t}\sum^n_{t=1}\left[\Delta({y_t}-{x_{t}})\right]^2
+$$
+
+
+This preserves the period-to-period change in the level of the final benchmarked series and the indicator values (y-x).
+
+#### Proportional first difference variant
+
+$$
+min_{y_t}\sum^n_{t=1}\left[\frac{y_t}{x_t}-\frac{y_{t-1}}{x_{t-1}}\right]^2
+$$
+
+This preserves the proportional period-to-period change in the final benchmarked series and the indicator values (y/x). It is the most widely used Denton variant.
+
+#### Additive second difference variant
+
+$$
+min_{y_t}\sum^n_{t=1}\left[\Delta^2({y_t}-{x_{t}})\right]^2
+$$
+
+
+This preserves the period-to-period change in $\Delta(y-x)$.
+
+#### Proportional second difference variant
+
+$$
+min_{y_t}\sum^n_{t=1}\left[\Delta\left(\frac{y_t}{x_t}-\frac{y_{t-1}}{x_{t-1}}\right)\right]^2
+$$
+
+This preserves the period-to-period change in $\Delta(y/x)$.
+
+
+#### Modified Denton
+
+To deal with the starting condition of the problem, Cholette suggested a small modification. The modified PFD is defined as follows:
+
+$$
+min_{y_t}\sum^n_{t=2}\left[\frac{y_t}{x_t}-\frac{y_{t-1}}{x_{t-1}}\right]^2
+$$
+
+These objective functions are minimized subject to the temporal aggregation constraints $\sum_{t\epsilon T} y_t = Y_T$, $T=1,...,m$ (flows variable). In other words, the benchmarked series is estimated in such a way that the "Benchmark-to-Indicator" ratio $\frac{y_t}{x_t}$ remains as smooth as possible, which is often of key interest in benchmarking.
+
+### Cholette
+
+Cholette method is based on a benchmarking methodology developed at Statistics Canada. It is a generalized method relying on the principle of movement preservation that encompasses other benchmarking methods. The Denton method (both the AFD and PFD variants), as well as the naive pro-rating method, emerge as particular cases of the Cholette method.
+
+Let $Y_T$, $T=1,...,m$, and $x_t$, $t=1,...,n$, be, respectively the temporal benchmarks and the high-frequency preliminary values of an unknown target variable $y_t$. The objective function of the Cholette method is as follows (Quenneville et al, 2006):
+
+$$
+f(x) = (1-\rho^2) \left(\frac{x_1 - y_1}{|x_1|^\lambda}\right)^2 + \sum_{t=2}^{n}\left[\left(\frac{x_t - y_t}{|x_t|^\lambda}\right) - \rho \left(\frac{x_{t-1} - y_{t-1}}{|x_{t-1}|^\lambda}\right)\right]^2
+$$
+
+This objective function is minimized subject to the temporal aggregation constraints $\sum_{t\epsilon T} y_t = Y_T$, $T=1,...,m$ (flows variables). The method is driven by a couple of parameters:
+
+- The smoothing parameter $\rho$, $0 \leq \rho \leq 1$. $\rho$ determines the degree of movement preservation. When $\lambda = 1$, the closer $\rho$ is to 1, the smoother will be the ratios between the benchmarked and the preliminary series, resulting in a better preservation of the latter’s period‑to‑period growth rates.
+
+- The adjustment model parameter $\lambda$, $\lambda \in \mathbb{R}$. Set $\lambda = 0$ for an additive benchmarking model and $\lambda = 1$ for a multiplicative benchmarking model. Finally, set $\lambda = 0.5$ with $\rho = 0$, for the naive pro-rating method.
+
+Cholette method also provides for the possibility of considering a bias correction factor, which is the expected discrepancy between the benchmarks and the high-frequency preliminary series. The additive and multiplicative bias correction factor are estimated respectively as:
+
+$$
+\begin{aligned}
+b_a &= \frac{\sum_{T=1}^{m}{Y_T} - \sum_{T=1}^{m}{\sum_{t\epsilon T}x_t}}{m} \\
+b_m &= \frac{\sum_{T=1}^{m}{Y_T}}{\sum_{T=1}^{m}{\sum_{t\epsilon T}x_t}}
+\end{aligned}
+$$
+
+If a bias correction factor is considered, the preliminary series is re-scaled in the objective function above: $x_t^*$ replaces $x_t$, where $x_t^*=b_a+x_t$ in the additive case and $x_t^*=b_m \times x_t$ in the multiplicative case. The rationale for considering a bias correction factor with this method is provided in Dagum and Cholette (2006, Ch. 6). It mainly impacts the observations at the end of the series that are not covered by a benchmark. In particular, when $\rho < 1$, the Benchmark-to-Indicator ratios (BI ratios) at the end of the series converge to the bias correction factor. By default, no bias is considered, meaning that we do not expected a systematic bias between the benchmarks and the preliminary series ($b_a = 0$ or $b_m = 1$).
+
+Quenneville et al (2006) argues that an undesirable feature of the Denton PFD method is that it repeats the last BI ratio for the observations at the end of the series that are not covered by a benchmark. For observations without a benchmark, the best estimate of the BI-ratio is the estimated value of the bias; so, repeating the last value is not appropriate. Instead, to obtain a smooth transition from this last BI-ratio to the bias, one can set $\rho < 1$. For observations with a benchmark, the BI-ratios are closer to those obtained with the Denton PFD method ($\lambda = 1$) and smoother when $\rho \to 1$. As a pragmatic benchmarking method routinely applicable to large numbers of seasonal time series, Dagum and Cholette (2006) recommend the proportional benchmarking method ($\lambda = 1$) with a value of $\rho = 0.90$ for monthly series and $\rho = 0.90^3= 0.729$ for quarterly series. An alternative would be to estimate the autocorrelation structure of the error instead of using those default values.
+
+#### Benchmarking seasonally adjusted data
+
+In benchmarking seasonally adjusted data, $T$ denotes the annual time index, while $t$ denotes the high-frequency time index. Accordingly, $Y_T$ represents the annual total of the original or calendar-adjusted series, and $y_t$ denotes the unobserved modified seasonally adjusted series of interest. The observed seasonally adjusted series is denoted by $x_t$, and $X_T$ represents its corresponding annual total, obtained by aggregating $x_t$ over each year. The objective of benchmarking is to estimate $\hat {y_t}$, the benchmarked seasonally adjusted series whose annual totals match those of the corresponding original or calendar-adjusted series. An illustrative example is presented below.
+
+Given a quarterly time series $A_t$, let $x_t$ denote the seasonally adjusted series obtained from $A_t$. The objective is to modify seasonally adjusted series $x_t$, so that its annual totals, denoted by $X_T$ match the annual totals of the original series, denoted by $Y_T$. The resulting benchmarked series is denoted by $y_t$. In this example, proportional first-difference Denton method ($\lambda=1$, $\rho=1$) is used.
+
+
+### Cubic splines
+
+Polynomial functions can be used for the approximation of arbitrary functions. However, high-degree polynomials can oscillate erratically, that is, a minor fluctuation over a small portion of the interval can induce large fluctuation over the entire range. An alternative approach to obtain a simpler function that closely resembles the behaviour of the original function is to divide the approximation interval into a collection of sub-intervals and construct a different approximating polynomial on each sub-interval. This approach is known as piecewise-polynomial approximation (Burden and Faires, 2010). Cubic splines are piecewise cubic polynomials joined together in such a way that the resulting function and its first and second derivatives are continuous at the joining points, ensuring smoothness of the interpolating function.
+
+According to Chamberlin (2010), the basic premise of the cubic spline method is to link sections of cubic polynomials at their joining points while satisfying the required continuity and additivity constraints. The additivity constraints ensure that the resulting sub-period estimates are consistent with the corresponding benchmark data. Since each polynomial is expressed as a function of time, sub-period estimates can subsequently be derived from the resulting spline.
+
+Following Baxter (1998), an initial five-period interval (in this case, five quarters) is considered, with each period represented by a separate cubic polynomial in time:
+
+$$
+\begin{aligned}
+f_1(t)&=a_1+b_1t+c_1t^2+d_1t^3 \\
+f_2(t)&=a_2+b_2t+c_2t^2+d_2t^3 \\
+f_3(t)&=a_3+b_3t+c_3t^2+d_3t^3 \\
+f_4(t)&=a_4+b_4t+c_4t^2+d_4t^3 \\
+f_5(t)&=a_5+b_5t+c_5t^2+d_5t^3
+\end{aligned}
+$$
+
+These 20 coefficients are determined by imposing the continuity and temporal additivity constraints while minimising a smoothness criterion. The procedure involves three conditions:
+
+#### Constraint 1: Continuity of levels and slopes
+
+The levels and slopes of adjacent cubic polynomial sections must be equal at their joining points. This ensures that the resulting spline is continuous and has no abrupt changes in its slope.
+
+#### Constraint 2: Temporal additivity
+
+The sum of the estimated values over the high-frequency sub-periods (e.g. months) within each low-frequency period must equal the corresponding observed low-frequency value (e.g. quarterly data). This is known as the temporal additivity constraint and applies to flow variables.
+
+#### Constraint 3: Smoothness
+
+The spline function is constructed to be as smooth as possible while satisfying the two constraints described above. This is achieved by minimising the rate at which the slope of the spline changes over its entire range. More precisely, the integral of the squared second derivative of the spline is minimised over the entire range. This minimisation penalises rapid changes in the slope, thereby reducing sharp fluctuations in the resulting time series.
+
+The spline function is constructed to be as smooth as possible while satisfying the continuity and additivity constraints described above. This is achieved by minimising the integrated squared second derivative of the spline over the entire approximation interval. More precisely, the objective is to minimise: 
+
+$$
+min_{a_i, b_i, c_i, d_i} J (f)= \int_0^5\left( \frac{\partial^2f}{dt^2}\right)^2dt = \sum_{i=1}^{5}\int_{i-1}^i\left( \frac{\partial^2f}{dt^2}\right)^2dt
+$$
+
+This minimisation penalises excessive curvature, thereby discouraging rapid changes in the slope and reducing sharp fluctuations in the resulting time series.
+
+Cubic splines can be applied to time series of any length and updated as additional observations become available. For series containing up to five periods, temporal disaggregation can be performed using fewer polynomial segments and corresponding equations. Once the series exceeds five periods, the spline is extended sequentially, one period at a time, based on a rolling five-period window. This involves recalculating the spline function for the three preceding periods.
+
+For example, when data for a sixth period become available, the spline function is recalculated, resulting in revisions to the estimates for the third, fourth and fifth periods. The new spline function, covering periods 3 to 6, is estimated using a five-period base, with the spline for period 2 retained as a fixed reference to ensure continuity with the previously estimated spline over the first two periods. Although the spline for period 2 contributes to the calculation of the new spline function for periods 3 to 6, it remains unchanged.
+
+### Splines with indicator series
+
+Cubic splines can be applied when no sub-period indicators are available to capture the short-term movements in the data. However, the method can also be adapted to situations in which such indicators are available. In this case, rather than applying the spline directly to the low-frequency benchmark data, the spline is applied to the benchmark-to-indicator (BI) ratio, which is then smoothed over time. 
+
+
+$$
+BI_T= \frac{Y_T}{X_{T}};  \sum_{t\epsilon T}x_t=X_T
+$$
+
+Sub-period estimates are then simply the product between the smoothed high frequency BI ratio and the indicator. In this case, addressing end-point problems requires extrapolating the BI ratios rather than the benchmark data.
+
+The cubic spline methodology aims to produce a smooth curve that satisfies temporal additivity while preserving the long-term trend of the low-frequency data. The incorporation of a high-frequency indicator additionally enables the resulting time series to capture short-term fluctuations reflected in the indicator.
+
+### Growth rate preservation (GRP)
+
+GRP explicitly preserves the period-to-period growth rates of the preliminary series.
+
+#### Forward GRP
+
+Let $Y_T$, $T=1,...,m$, and $x_t$, $t=1,...,n$, be, respectively the temporal benchmarks and the high-frequency preliminary values of an unknown target variable $y_t$. Causey and Trager(1981) consider the following objective function:
+
+$$
+f(x) = \sum_{t=2}^{n}\left(\frac{y_t}{y_{t-1}} - \frac{x_t}{x_{t-1}}\right)^2
+$$
+
+and look for values $y_t^*$, $t=1,...,n$, which minimize it subject to the temporal aggregation constraints $\sum_{t\epsilon T} y_t = Y_T$, $T=1,...,m$ (flows variables). In other words, the benchmarked series is estimated in such a way that its temporal dynamics; as expressed by the growth rates $\frac{y_t^*}{y_{t-1}^*}$, $t=2,...,n$, is "as close as possible" to the temporal dynamics of the preliminary series, where the "distance" from the preliminary growth rates $\frac{x_t}{x_{t-1}}$ is given by the sum of the squared differences. (Di Fonzo, Marini, 2011)
+
+The objective function considered by Cauley and Trager is a natural measure of the movement of a time series and as one would expect, it is usually slightly better than the Denton PFD method at preserving the movement of the series (Di Fonzo, Marini, 2011). However, unlike the Denton PFD method which deals with a linear problem, GRP solves a more difficult nonlinear problem. Furthermore, the GRP method suffers from a couple of drawbacks, which are time irreversibility and potential singularities in the objective function when $y_{t-1}$ approaches to 0, which could lead to undesirable results (see Daalmans et al, 2018). 
+
+#### Backward GRP
+
+The standard objective function for GRP considered by Cauley and Trager and defined above means that we apply the benchmarking forward. Alternatively, we could apply it backward, which means performing the benchmarking on the reversed time series. As previsouly mentionned, this is not equivalent to using GRP forward method.  
+
+
+$$
+f(x) = \sum_{t=2}^{n}\left(\frac{y_{t-1}}{y_t} - \frac{x_{t-1}}{x_t}\right)^2
+$$
+
+#### Time Symmetric GRP
+
+As altenatives, Daalmans et al (2018) proposed two other objective functions for GRP (symmetric GRP and logarithmic GRP) which are "time symmetric".
+
+##### Symmetric GRP
+
+$$
+f(x) = \frac{1}{2} \sum_{t=2}^{n}\left(\frac{y_t}{y_{t-1}} - \frac{x_t}{x_{t-1}}\right)^2 +
+\frac{1}{2} \sum_{t=2}^{n}\left(\frac{y_{t-1}}{y_t} - \frac{x_{t-1}}{x_t}\right)^2
+$$
+
+This preserves both forward and backward growth rates. 
+
+##### Logarithmic GRP
+
+$$
+f(x) = \sum_{t=2}^{n}\left(log\left(\frac{y_t}{y_{t-1}}\right) - log\left(\frac{x_t}{x_{t-1}}\right) \right)^2
+$$
+
+
+This preserves logarithms of the forward growth rates.
+
+Time symmetric methods preserve growth rates slightly better than Denton PFD, satisfy time reversibility and suffer less severe from the drawbacks of a singular objective function than standard GRP.
+
+## Reconsiliation and multivariate temporal disaggregation
+
+<span style="color: green;">The benchmarking procedure in JDemetra+ is available for a single seasonally adjusted series and for an indirect seasonal adjustment of an aggregated series. In the first case, univariate benchmarking ensures consistency between the raw and seasonally adjusted series. In the second case, the multivariate benchmarking aims for consistency between the seasonally adjusted aggregate and its seasonally adjusted components.</span>
+
+<span style="color: green;">Given a set of initial time series $$\left\{ z_{i,t} \right\}_{i \in I}$$, the aim of the benchmarking procedure is to find the corresponding </span>
+
+<span style="color: green;">
+$$
+\left\{ x_{i,t} \right\}_{i \in I}
+$$
+</span>
+<span style="color: green;">that respect temporal aggregation constraints, represented by $X_{i,T} = \sum_{t \in T}^{}x_{i,t}$ and contemporaneous constraints given by </span>
+
+<span style="color: green;">
+$$
+q_{k,t} = \sum_{j \in J_{k}}^{}{w_{\text{kj}}x_{j,t}}
+$$
+</span>
+<span style="color: green;">or, in matrix form:</span>
+
+<span style="color: green;">
+$$
+q_{k,t} = w_{k}x_{t}
+$$
+.</span>
+
+<span style="color: green;">The underlying benchmarking method implemented in JDemetra+ is an extension of Cholette's[^m-temp-disagg-bench-] method, which generalises, amongst others, the additive and the multiplicative Denton procedure as well as simple proportional benchmarking.</span>
+
+[^m-temp-disagg]: CHOLETTE, P.A. (1979).
+
+<span style="color: green;">The JDemetra+ solution uses the following routines that are described in DURBIN, J., and KOOPMAN, S.J. (2001):</span>
+
+<span style="color: green;">-   The multivariate model is handled through its univariate transformation,</span>
+
+<span style="color: green;">-   The smoothed states are computed by means of the disturbance smoother.</span>
+
+<span style="color: green;">The performance of the resulting algorithm is highly dependent on the number of variables involved in the model ($\propto \ n^{3}$). The other components of the problem (number of constraints, frequency of the series, and length of the series) are much less important ($\propto \ n$).</span>
+
+<span style="color: green;">From a theoretical point of view, it should be noted that this approach may handle any set of linear restrictions (equalities), endogenous (between variables) or exogenous (related to external values), provided that they don't contain incompatible equations. The restrictions can also be relaxed for any period by considering their "observation" as missing. However, in practice, it appears that several kinds of contemporaneous constraints yield unstable results. This is more especially true for constraints that contain differences (which is the case for non-binding constraints). The use of a special square root initializer improves in a significant way the stability of the algorithm.</span>
+
+## Calendarization
 
