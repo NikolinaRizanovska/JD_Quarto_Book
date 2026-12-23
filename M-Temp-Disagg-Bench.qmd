@@ -1,5 +1,7 @@
 # Temporal disaggregation and Benchmarking  {.unnumbered #m-bench}
 
+The Java source code of the methods described in this chapter can be found at [https://github.com/jdemetra/jdplus-benchmarking](https://github.com/jdemetra/jdplus-benchmarking).
+
 ## Temporal disaggregation
 
 Temporal disaggregation is a process by means of which a high frequency time series is obtained from its low frequency observations and, possibly, some additional information, such as a related high frequency time series.
@@ -224,60 +226,122 @@ Given a quarterly time series $A_t$, let $x_t$ denote the seasonally adjusted se
 
 ### Cubic splines
 
-Polynomial functions can be used for the approximation of arbitrary functions. However, high-degree polynomials can oscillate erratically, that is, a minor fluctuation over a small portion of the interval can induce large fluctuation over the entire range. An alternative approach to obtain a simpler function that closely resembles the behaviour of the original function is to divide the approximation interval into a collection of sub-intervals and construct a different approximating polynomial on each sub-interval. This approach is known as piecewise-polynomial approximation (Burden and Faires, 2010). Cubic splines are piecewise cubic polynomials joined together in such a way that the resulting function and its first and second derivatives are continuous at the joining points, ensuring smoothness of the interpolating function.
+#### Introduction
 
-According to Chamberlin (2010), the basic premise of the cubic spline method is to link sections of cubic polynomials at their joining points while satisfying the required continuity and additivity constraints. The additivity constraints ensure that the resulting sub-period estimates are consistent with the corresponding benchmark data. Since each polynomial is expressed as a function of time, sub-period estimates can subsequently be derived from the resulting spline.
+Polynomial functions can be used for the approximation of arbitrary functions. However, high-degree polynomials can oscillate erratically, that is, a minor fluctuation over a small portion of the interval can induce large fluctuation over the entire range. An alternative approach to obtain a simpler function that closely resembles the behaviour of the original function is to divide the approximation interval into a collection of sub-intervals and construct a different approximating polynomial on each sub-interval. This approach is known as piecewise-polynomial approximation (Burden and Faires, 1997). Cubic splines are piecewise cubic polynomials joined together at the observed data points, known as knots, in such a way that the resulting function and its first and second derivatives are continuous at the knots, thereby ensuring the smoothness of the interpolating function.
 
-Following Baxter (1998), an initial five-period interval (in this case, five quarters) is considered, with each period represented by a separate cubic polynomial in time:
+In benchmarking and temporal disaggregation, the spline is fitted to low-frequency data and then evaluated at high-frequency time points, which yields the high-frequency estimates. The method requires no model for the target series and can be used with or without a high-frequency indicator (or preliminary series). Depending on the conversion mode, the spline is fitted either to the benchmarks themselves (interpolation of stock variables) or to their cumulative values (flow variables, so that the Sum or Average constraint holds). With an indicator, the spline is applied to the benchmark-to-indicator ratio or to the cumulated indicator, so that the estimates reflect the short-term movements of the indicator. These cases are detailed in the estimation section.
 
-$$
-\begin{aligned}
-f_1(t)&=a_1+b_1t+c_1t^2+d_1t^3 \\
-f_2(t)&=a_2+b_2t+c_2t^2+d_2t^3 \\
-f_3(t)&=a_3+b_3t+c_3t^2+d_3t^3 \\
-f_4(t)&=a_4+b_4t+c_4t^2+d_4t^3 \\
-f_5(t)&=a_5+b_5t+c_5t^2+d_5t^3
-\end{aligned}
-$$
-
-These 20 coefficients are determined by imposing the continuity and temporal additivity constraints while minimising a smoothness criterion. The procedure involves three conditions:
-
-#### Constraint 1: Continuity of levels and slopes
-
-The levels and slopes of adjacent cubic polynomial sections must be equal at their joining points. This ensures that the resulting spline is continuous and has no abrupt changes in its slope.
-
-#### Constraint 2: Temporal additivity
-
-The sum of the estimated values over the high-frequency sub-periods (e.g. months) within each low-frequency period must equal the corresponding observed low-frequency value (e.g. quarterly data). This is known as the temporal additivity constraint and applies to flow variables.
-
-#### Constraint 3: Smoothness
-
-The spline function is constructed to be as smooth as possible while satisfying the two constraints described above. This is achieved by minimising the rate at which the slope of the spline changes over its entire range. More precisely, the integral of the squared second derivative of the spline is minimised over the entire range. This minimisation penalises rapid changes in the slope, thereby reducing sharp fluctuations in the resulting time series.
-
-The spline function is constructed to be as smooth as possible while satisfying the continuity and additivity constraints described above. This is achieved by minimising the integrated squared second derivative of the spline over the entire approximation interval. More precisely, the objective is to minimise: 
+Let $(u_j,v_j)$, $j=1,\ldots,K$, denote the knots $u_1<\dots<u_K$ and the values $v_j$ to be interpolated. Following Burden and Faires (1997), the spline is written on each interval $[u_j,u_{j+1}]$ in shifted form:
 
 $$
-min_{a_i, b_i, c_i, d_i} J (f)= \int_0^5\left( \frac{\partial^2f}{dt^2}\right)^2dt = \sum_{i=1}^{5}\int_{i-1}^i\left( \frac{\partial^2f}{dt^2}\right)^2dt
+S_j(u) = a_j + b_j(u-u_j) + c_j(u-u_j)^2 + d_j(u-u_j)^3,
+\quad j=1,\ldots,K-1,
 $$
 
-This minimisation penalises excessive curvature, thereby discouraging rapid changes in the slope and reducing sharp fluctuations in the resulting time series.
+where $a_j$, $b_j$, $c_j$ and $d_j$ are coefficients to be determined.
 
-Cubic splines can be applied to time series of any length and updated as additional observations become available. For series containing up to five periods, temporal disaggregation can be performed using fewer polynomial segments and corresponding equations. Once the series exceeds five periods, the spline is extended sequentially, one period at a time, based on a rolling five-period window. This involves recalculating the spline function for the three preceding periods.
+#### Estimation
 
-For example, when data for a sixth period become available, the spline function is recalculated, resulting in revisions to the estimates for the third, fourth and fifth periods. The new spline function, covering periods 3 to 6, is estimated using a five-period base, with the spline for period 2 retained as a fixed reference to ensure continuity with the previously estimated spline over the first two periods. Although the spline for period 2 contributes to the calculation of the new spline function for periods 3 to 6, it remains unchanged.
+##### Computation of the spline coefficients
 
-### Splines with indicator series
+The spline has $4(K-1)$ unknown coefficients $a_j,b_j,c_j,d_j$, $j=1,\ldots,K-1$. They are determined by the following conditions:
 
-Cubic splines can be applied when no sub-period indicators are available to capture the short-term movements in the data. However, the method can also be adapted to situations in which such indicators are available. In this case, rather than applying the spline directly to the low-frequency benchmark data, the spline is applied to the benchmark-to-indicator (BI) ratio, which is then smoothed over time. 
+1. **Interpolation.** The spline passes through every knot: $S_j(u_j)=v_j$ and $S_j(u_{j+1})=v_{j+1}$, $j=1,\ldots,K-1$. This gives $2(K-1)$ equations and also ensures that the spline is continuous at the inner knots.
 
+2. **Continuity of the slope** at the inner knots: $S'_{j-1}(u_j)=S'_j(u_j)$, $j=2,\ldots,K-1$. This gives $K-2$ equations.
+
+3. **Continuity of the curvature** at the inner knots: $S''_{j-1}(u_j)=S''_j(u_j)$, $j=2,\ldots,K-1$. This gives $K-2$ equations.
+
+4. **Natural boundary conditions:** $S_1''(u_1)=S_{K-1}''(u_K)=0$. This gives 2 equations.
+
+The total number of equations is $2(K-1)+2(K-2)+2=4(K-1)$, which is the number of unknown coefficients, so the spline is uniquely determined. Among all twice continuously differentiable functions interpolating the knots, the natural cubic spline minimises the integrated squared second derivative $\int_{u_1}^{u_K}\left(f''(u)\right)^2du$, thereby penalising rapid changes in slope and reducing sharp fluctuations in the resulting series.
+
+The derivation of the coefficients is given in Burden and Faires (1997, Section 3.5): the conditions reduce to a tridiagonal linear system, which is solved by a Crout factorization (Algorithm 3.4 of the reference). In JDemetra+, this is implemented in the method `CubicSpline.of(xi, fxi)` of the class `jdplus.toolkit.base.core.math.splines.CubicSpline`, more precisely in its inner class `CubicSplineFunction`. The use of cubic splines for benchmarking is implemented in the class `jdplus.benchmarking.base.core.benchmarking.univariate.CubicSplineProcessor`, which calls this method (see the four cases below).
+
+##### Out-of-sample values
+
+The spline is only defined on $[u_1,u_K]$ and does not specify how values should be estimated outside this range. A cubic extrapolation is avoided, because it is notoriously unstable, values can grow rapidly away from the observed range and the natural boundary conditions only constrain the spline inside the interpolation domain. Instead, the spline is extended linearly, using its slope at the corresponding endpoint (first-order Taylor expansion of the spline around the endpoint):
 
 $$
-BI_T= \frac{Y_T}{X_{T}};  \sum_{t\epsilon T}x_t=X_T
+S(u)=
+\begin{cases}
+v_1+b_1(u-u_1), & u<u_1,\\[4pt]
+v_K+s_K\,(u-u_K), & u>u_K,
+\end{cases}
+\qquad
+s_K=S'_{K-1}(u_K)=b_{K-1}+2c_{K-1}(u_K-u_{K-1})+3d_{K-1}(u_K-u_{K-1})^2,
 $$
 
-Sub-period estimates are then simply the product between the smoothed high frequency BI ratio and the indicator. In this case, addressing end-point problems requires extrapolating the BI ratios rather than the benchmark data.
+where $b_1=S'_1(u_1)$ is the slope at the first knot. There is no polynomial centred at $u_K$, which is why the slope at the right endpoint $s_K$ is obtained from the last polynomial $S_{K-1}$.
 
-The cubic spline methodology aims to produce a smooth curve that satisfies temporal additivity while preserving the long-term trend of the low-frequency data. The incorporation of a high-frequency indicator additionally enables the resulting time series to capture short-term fluctuations reflected in the indicator.
+##### Knots and estimates in the four cases
+
+Let $Y_j$, $j=1,\ldots,m$, be the low-frequency benchmarks, $x_t$, $t=1,\ldots,n$, the high-frequency preliminary series (or indicator) when available, $y_t$ the high-frequency target series and $r$ the frequency conversion ratio. The points $(u_j,v_j)$ supplied to the spline depend on the conversion mode and on the availability of an indicator.
+
+In JDemetra+, the four cases are handled by the class `jdplus.benchmarking.base.core.benchmarking.univariate.CubicSplineProcessor`, which builds the knots and values for the conversions 'Last', 'First' and 'UserDefined' and delegates the conversions 'Sum' and 'Average' to the method `disaggregateByCumul` of the class `AggregationCubicSpline` (same package). Both rely on `jdplus.toolkit.base.core.math.splines.CubicSpline.of(xi, fxi)` described above to compute the spline.
+
+A cubic spline is an interpolation method: it reproduces exactly the values given at the knots. For stock variables (conversion = 'Last', 'First' or 'UserDefined'), each benchmark is the value of the target series at a given high-frequency position, so the spline can be applied directly to the benchmarks. For flow variables (conversion = 'Sum' or 'Average'), a benchmark is an aggregate over a low-frequency period and not a point value of the target series, so that it cannot be interpolated directly. The spline is then applied to the cumulated series: the cumulated target series is known at the end of each low-frequency period, and the temporal additivity constraint (the sub-period estimates must sum to the corresponding benchmark) becomes a simple interpolation constraint.
+
+**Case 1: Conversion = 'Last', 'First' or 'UserDefined', without indicator.** The spline is fitted directly to the benchmarks, with $K=m$ knots
+$$
+(u_j,v_j)=(t_j,Y_j),\qquad t_j=(j-1)r+p,
+$$
+where $t_j$ is the position associated with benchmark $j$ and $p$ is the position of the observation within the low-frequency period ($p=r$ for 'Last', $p=1$ for 'First' and $p$ is given by `obsposition` for 'UserDefined'). The estimates are obtained by evaluating the spline at the other high-frequency positions, $\hat y_t=S(t)$. The benchmarks are exactly reproduced at the knots, and the spline interpolates smoothly between them. Without indicator, the estimates are produced for the $mr$ high-frequency periods covered by the benchmarks only. The positions of this range that lie before $t_1$ (for example for 'Last') or after $t_m$ (for example for 'First') are out-of-sample and are obtained by the linear extrapolation described above.
+
+**Case 2: Conversion = 'Last', 'First' or 'UserDefined', with indicator.** The spline is applied to the Benchmark-to-Indicator (BI) ratios, with $K=m$ knots
+$$
+(u_j,v_j)=\left(t_j,\frac{Y_j}{x_{t_j}}\right),
+$$
+and the benchmarked series is the product of the interpolated BI ratio and the indicator, $\hat y_t=S(t)\,x_t$. The spline thus smooths the BI ratio over time, while the indicator provides the short-term movements. The benchmarks are still exactly reproduced at the knots ($\hat y_{t_j}=Y_j$). Out-of-sample, that is before $t_1$ or after $t_m$ (the indicator may cover a longer period than the benchmarks), it is the BI ratio that is extrapolated linearly, and the extrapolated ratio is multiplied by the indicator.
+
+**Case 3: Conversion = 'Sum' or 'Average', without indicator.** Define the cumulated benchmarks
+$$
+C_0=0,\qquad C_j=\sum_{k=1}^{j}Y_k,\quad j=1,\ldots,m.
+$$
+The spline is fitted to the $K=m+1$ knots
+$$
+(u_j,v_j)=\left((j-1)r,\;C_{j-1}\right),
+$$
+and the high-frequency estimates are the successive increments of the interpolated cumulative series,
+$$
+\hat y_t=S(t)-S(t-1).
+$$
+For each low-frequency period $j$, the additivity constraint is satisfied by construction:
+$$
+\sum_{t=(j-1)r+1}^{jr}\hat y_t=S(jr)-S((j-1)r)=C_j-C_{j-1}=Y_j.
+$$
+For conversion = 'Average', the estimates are multiplied by $r$. The estimated series is smooth and reproduces the low-frequency totals exactly. This is analogous to other temporal disaggregation methods in which flow constraints are expressed as constraints on cumulative sums. As the estimates are produced for the $mr$ periods covered by the benchmarks only, there are no out-of-sample estimates in this case.
+
+**Case 4: Conversion = 'Sum' or 'Average', with indicator.** Define the cumulated indicator
+$$
+X_0=0,\qquad X_t=\sum_{k=1}^{t}x_k,\quad t=1,\ldots,n.
+$$
+The cumulated benchmarks are interpolated as a function of the cumulated indicator, with $K=m+1$ knots
+$$
+(u_j,v_j)=\left(X_{(j-1)r},\;C_{j-1}\right),
+$$
+and the estimates are
+$$
+\hat y_t=S(X_t)-S(X_{t-1}),
+$$
+multiplied by $r$ for conversion = 'Average'. The additivity constraint is satisfied as in the previous case, $\sum_{t=(j-1)r+1}^{jr}\hat y_t=S(X_{jr})-S(X_{(j-1)r})=Y_j$. Compared with Case 3, the knots are no longer equally spaced: each gap is the sum of the indicator over the corresponding low-frequency period, which must be positive for the knots to be strictly increasing.
+
+The indicator enters the estimates through the knots. By the fundamental theorem of calculus,
+$$
+\hat y_t=S(X_t)-S(X_{t-1})=\int_{X_{t-1}}^{X_t}S'(u)\,du.
+$$
+For $x_t\neq0$, the disaggregated values can be expressed as the indicator values multiplied by a time-varying coefficient,
+$$
+\hat y_t=\beta_t\,x_t,\qquad \beta_t=\frac{S(X_t)-S(X_{t-1})}{x_t},
+$$
+where $\beta_t$ is the average slope of the cumulative spline over $[X_{t-1},X_t]$. The indicator therefore determines the size of the increments of the cumulated indicator, while the derivative of the spline determines the adjustment applied to the indicator, which evolves smoothly as the cumulated indicator increases. Out-of-sample, the indicator may cover periods before the first benchmark period or after the last one. After the last benchmark, the linear extrapolation implies $S(X_t)-S(X_{t-1})=s_K\,x_t$, that is, the coefficient is constant and equal to the final slope of the spline, $\beta_t=s_K$. This is analogous to the Denton PFD method, which repeats the last BI ratio for the observations not covered by a benchmark: in both cases the proportionality between the estimates and the indicator is frozen after the last benchmark. The difference is that the repeated coefficient is here the slope of the cumulative spline at its right endpoint, rather than the last BI ratio. Similarly, before the first benchmark period, the coefficient is constant and equal to the initial slope $b_1$.
+
+#### Example
+
+#### Example
+
+[UNDER CONSTRUCTION]
 
 ### Growth rate preservation (GRP)
 
